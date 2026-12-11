@@ -2,6 +2,7 @@
 import ProtectedRoute from '../components/auth/ProtectedRoute'
 import PublicOnlyRoute from '../components/auth/PublicOnlyRoute'
 import DashboardPage from '../pages/DashboardPage'
+import ListPage from '../pages/ListPage'
 import LoginPage from '../pages/LoginPage'
 import NotFoundPage from '../pages/NotFoundPage'
 import RegisterPage from '../pages/RegisterPage'
@@ -17,7 +18,10 @@ export const router = createBrowserRouter([
   },
   {
     element: <ProtectedRoute />,
-    children: [{ path: '/dashboard', element: <DashboardPage /> }],
+    children: [
+      { path: '/dashboard', element: <DashboardPage /> },
+      { path: '/lists/:listId', element: <ListPage /> },
+    ],
   },
   { path: '*', element: <NotFoundPage /> },
 ])
