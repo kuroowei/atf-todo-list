@@ -74,3 +74,17 @@ export async function deleteItem(itemId: string): Promise<void> {
     throw new Error('This task no longer exists.')
   }
 }
+
+export async function clearCompletedItems(listId: string): Promise<number> {
+  const { data, error } = await supabase
+    .from('items')
+    .delete()
+    .eq('list_id', listId)
+    .eq('is_completed', true)
+    .select('id')
+
+  if (error) {
+    throw new Error('Could not clear completed tasks. Please try again.')
+  }
+  return data?.length ?? 0
+}

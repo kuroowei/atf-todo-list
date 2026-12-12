@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Check,
   CircleCheck,
+  Eraser,
   ListTodo,
   LoaderCircle,
   Pencil,
@@ -20,6 +21,14 @@ import { deleteList, fetchList, renameList } from '../services/listService'
 import type { List } from '../types'
 import { LIST_NAME_MAX_LENGTH, validateListName } from '../utils/validation'
 import NotFoundPage from './NotFoundPage'
+
+type TaskFilter = 'all' | 'open' | 'done'
+
+const FILTERS: { value: TaskFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'open', label: 'Open' },
+  { value: 'done', label: 'Done' },
+]
 
 function PageHeader() {
   return (
@@ -63,6 +72,7 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
     edit,
     toggle,
     remove,
+    clearCompleted,
   } = useTasks(list.id)
 
   const [renaming, setRenaming] = useState(false)
@@ -73,6 +83,19 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const [filter, setFilter] = useState<TaskFilter>('all')
+  const [clearOpen, setClearOpen] = useState(false)
+  const [clearBusy, setClearBusy] = useState(false)
+  const [clearError, setClearError] = useState<string | null>(null)
+
+  const counts: Record<TaskFilter, number> = {
+    all: items.length,
+    open: openItems.length,
+    done: completedItems.length,
+  }
+  const showOpen = filter !== 'done'
+  const showCompleted = filter !== 'open'
 
   function startRenaming() {
     setDraft(list.name)
@@ -118,6 +141,24 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
       )
       setDeleteBusy(false)
       setConfirmOpen(false)
+    }
+  }
+
+  async function handleClearCompleted() {
+    if (clearBusy) return
+    setClearBusy(true)
+    setClearError(null)
+    try {
+      await clearCompleted()
+    } catch (err) {
+      setClearError(
+        err instanceof Error
+          ? err.message
+          : 'Could not clear completed tasks. Please try again.',
+      )
+    } finally {
+      setClearBusy(false)
+      setClearOpen(false)
     }
   }
 
@@ -226,9 +267,60 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
         </section>
 
         <section className="mt-8" aria-labelledby="tasks-heading">
-          <h2 id="tasks-heading" className="text-lg font-semibold text-slate-900">
-            Tasks
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="tasks-heading" className="text-lg font-semibold text-slate-900">
+              Tasks
+            </h2>
+            {!loading && !error && completedItems.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setClearOpen(true)}
+                className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:bg-slate-200"
+              >
+                <Eraser className="h-4 w-4" aria-hidden="true" />
+                Clear completed
+              </button>
+            )}
+          </div>
+
+          {clearError && (
+            <div
+              role="alert"
+              className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {clearError}
+            </div>
+          )}
+
+          {!loading && !error && items.length > 0 && (
+            <div
+              role="group"
+              aria-label="Filter tasks"
+              className="mt-4 inline-flex rounded-lg border border-slate-300 bg-white p-1"
+            >
+              {FILTERS.map(({ value, label }) => {
+                const active = filter === value
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setFilter(value)}
+                    aria-pressed={active}
+                    className={`inline-flex h-9 items-center gap-1 rounded-md px-3 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                      active
+                        ? 'bg-indigo-600 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {label}
+                    <span className={active ? 'text-indigo-100' : 'text-slate-500'}>
+                      {counts[value]}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           {loading && (
             <div
@@ -267,7 +359,19 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
             </div>
           )}
 
-          {!loading && !error && openItems.length > 0 && (
+          {!loading && !error && items.length > 0 && filter === 'open' && openItems.length === 0 && (
+            <p className="mt-4 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-600">
+              No open tasks. Everything is done.
+            </p>
+          )}
+
+          {!loading && !error && items.length > 0 && filter === 'done' && completedItems.length === 0 && (
+            <p className="mt-4 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-600">
+              No completed tasks yet.
+            </p>
+          )}
+
+          {!loading && !error && showOpen && openItems.length > 0 && (
             <ul className="mt-4 space-y-2">
               {openItems.map((item) => (
                 <TaskItem
@@ -281,7 +385,7 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
             </ul>
           )}
 
-          {!loading && !error && completedItems.length > 0 && (
+          {!loading && !error && showCompleted && completedItems.length > 0 && (
             <div className="mt-6">
               <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
                 Completed ({completedItems.length})
@@ -310,6 +414,16 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
         busy={deleteBusy}
         onConfirm={() => void handleDeleteList()}
         onCancel={() => setConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={clearOpen}
+        title="Clear completed tasks?"
+        message={`${completedItems.length} completed ${completedItems.length === 1 ? 'task' : 'tasks'} will be permanently removed from this list. This cannot be undone.`}
+        confirmLabel="Clear completed"
+        busy={clearBusy}
+        onConfirm={() => void handleClearCompleted()}
+        onCancel={() => setClearOpen(false)}
       />
     </div>
   )

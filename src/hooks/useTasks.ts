@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  clearCompletedItems,
   createItem,
   deleteItem,
   fetchItems,
@@ -79,6 +80,11 @@ export function useTasks(listId: string) {
     [refresh],
   )
 
+  const clearCompleted = useCallback(async () => {
+    await clearCompletedItems(listId)
+    await refresh()
+  }, [listId, refresh])
+
   const openItems = useMemo(
     () => items.filter((item) => !item.is_completed),
     [items],
@@ -100,5 +106,6 @@ export function useTasks(listId: string) {
     edit,
     toggle,
     remove,
+    clearCompleted,
   }
 }
