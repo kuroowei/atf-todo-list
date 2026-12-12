@@ -1,4 +1,4 @@
-﻿export interface List {
+export interface List {
   id: string
   user_id: string
   name: string
@@ -11,6 +11,7 @@ export interface Item {
   list_id: string
   text: string
   is_completed: boolean
+  due_date: string | null
   created_at: string
   updated_at: string
 }

@@ -5,7 +5,7 @@ import {
   deleteItem,
   fetchItems,
   setItemCompleted,
-  updateItemText,
+  updateItem,
 } from '../services/taskService'
 import type { Item } from '../types'
 
@@ -49,16 +49,16 @@ export function useTasks(listId: string) {
   }, [listId])
 
   const add = useCallback(
-    async (text: string) => {
-      await createItem(listId, text)
+    async (text: string, dueDate?: string | null) => {
+      await createItem(listId, text, dueDate)
       await refresh()
     },
     [listId, refresh],
   )
 
   const edit = useCallback(
-    async (itemId: string, text: string) => {
-      await updateItemText(itemId, text)
+    async (itemId: string, text: string, dueDate: string | null) => {
+      await updateItem(itemId, text, dueDate)
       await refresh()
     },
     [refresh],

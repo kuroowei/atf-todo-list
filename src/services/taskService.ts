@@ -2,6 +2,16 @@ import { supabase } from '../lib/supabase'
 import type { Item } from '../types'
 import { validateTaskText } from '../utils/validation'
 
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+function normalizeDueDate(dueDate: string | null | undefined): string | null {
+  if (!dueDate) return null
+  if (!DATE_PATTERN.test(dueDate)) {
+    throw new Error('Please enter a valid due date.')
+  }
+  return dueDate
+}
+
 export async function fetchItems(listId: string): Promise<Item[]> {
   const { data, error } = await supabase
     .from('items')
@@ -13,13 +23,21 @@ export async function fetchItems(listId: string): Promise<Item[]> {
   return (data ?? []) as Item[]
 }
 
-export async function createItem(listId: string, text: string): Promise<Item> {
+export async function createItem(
+  listId: string,
+  text: string,
+  dueDate?: string | null,
+): Promise<Item> {
   const validationError = validateTaskText(text)
   if (validationError) throw new Error(validationError)
 
   const { data, error } = await supabase
     .from('items')
-    .insert({ list_id: listId, text: text.trim() })
+    .insert({
+      list_id: listId,
+      text: text.trim(),
+      due_date: normalizeDueDate(dueDate),
+    })
     .select()
     .single()
 
@@ -27,16 +45,17 @@ export async function createItem(listId: string, text: string): Promise<Item> {
   return data as Item
 }
 
-export async function updateItemText(
+export async function updateItem(
   itemId: string,
   text: string,
+  dueDate: string | null,
 ): Promise<Item> {
   const validationError = validateTaskText(text)
   if (validationError) throw new Error(validationError)
 
   const { data, error } = await supabase
     .from('items')
-    .update({ text: text.trim() })
+    .update({ text: text.trim(), due_date: normalizeDueDate(dueDate) })
     .eq('id', itemId)
     .select()
     .maybeSingle()

@@ -1,23 +1,28 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { Check, LoaderCircle, Pencil, Trash2, X } from 'lucide-react'
+import { CalendarDays, Check, LoaderCircle, Pencil, Trash2, X } from 'lucide-react'
 import ConfirmDialog from '../common/ConfirmDialog'
 import type { Item } from '../../types'
+import { formatDueDate, isDueToday, isOverdue } from '../../utils/dates'
 import { TASK_TEXT_MAX_LENGTH, validateTaskText } from '../../utils/validation'
 
 interface TaskItemProps {
   item: Item
   onToggle: (itemId: string, isCompleted: boolean) => Promise<void>
-  onEdit: (itemId: string, text: string) => Promise<void>
+  onEdit: (itemId: string, text: string, dueDate: string | null) => Promise<void>
   onDelete: (itemId: string) => Promise<void>
 }
 
 export default function TaskItem({ item, onToggle, onEdit, onDelete }: TaskItemProps) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(item.text)
+  const [draftDue, setDraftDue] = useState(item.due_date ?? '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+
+  const overdue = isOverdue(item.due_date, item.is_completed)
+  const dueToday = isDueToday(item.due_date, item.is_completed)
 
   async function handleToggle() {
     if (busy) return
@@ -34,6 +39,7 @@ export default function TaskItem({ item, onToggle, onEdit, onDelete }: TaskItemP
 
   function startEditing() {
     setDraft(item.text)
+    setDraftDue(item.due_date ?? '')
     setError(null)
     setEditing(true)
   }
@@ -56,7 +62,7 @@ export default function TaskItem({ item, onToggle, onEdit, onDelete }: TaskItemP
     setBusy(true)
     setError(null)
     try {
-      await onEdit(item.id, draft)
+      await onEdit(item.id, draft, draftDue || null)
       setEditing(false)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update the task.')
@@ -78,10 +84,20 @@ export default function TaskItem({ item, onToggle, onEdit, onDelete }: TaskItemP
     }
   }
 
+  const dueClass = overdue
+    ? 'font-medium text-red-600'
+    : dueToday
+      ? 'font-medium text-indigo-600'
+      : 'text-slate-500'
+
   return (
-    <li className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+    <li
+      className={`rounded-xl border p-3 shadow-sm ${
+        overdue ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white'
+      }`}
+    >
       {editing ? (
-        <form onSubmit={handleSave} noValidate className="flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={handleSave} noValidate className="flex flex-col gap-2">
           <label htmlFor={`edit-${item.id}`} className="sr-only">
             Edit task
           </label>
@@ -96,6 +112,29 @@ export default function TaskItem({ item, onToggle, onEdit, onDelete }: TaskItemP
             aria-invalid={error ? true : undefined}
             className="block h-11 w-full rounded-lg border border-slate-300 px-3 text-base text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-100"
           />
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label htmlFor={`edit-due-${item.id}`} className="text-sm font-medium text-slate-700">
+              Due date
+            </label>
+            <input
+              id={`edit-due-${item.id}`}
+              type="date"
+              value={draftDue}
+              onChange={(event) => setDraftDue(event.target.value)}
+              disabled={busy}
+              className="block h-11 rounded-lg border border-slate-300 px-3 text-base text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-100"
+            />
+            {draftDue && (
+              <button
+                type="button"
+                onClick={() => setDraftDue('')}
+                disabled={busy}
+                className="inline-flex h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:bg-slate-200 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Remove date
+              </button>
+            )}
+          </div>
           <div className="flex gap-2">
             <button
               type="submit"
@@ -130,16 +169,28 @@ export default function TaskItem({ item, onToggle, onEdit, onDelete }: TaskItemP
             disabled={busy}
             className="mt-1 h-6 w-6 shrink-0 cursor-pointer rounded border-slate-300 accent-indigo-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed"
           />
-          <label
-            htmlFor={`done-${item.id}`}
-            className={
-              item.is_completed
-                ? 'min-w-0 flex-1 cursor-pointer break-words pt-0.5 text-base text-slate-400 line-through'
-                : 'min-w-0 flex-1 cursor-pointer break-words pt-0.5 text-base text-slate-900'
-            }
-          >
-            {item.text}
-          </label>
+          <div className="min-w-0 flex-1">
+            <label
+              htmlFor={`done-${item.id}`}
+              className={
+                item.is_completed
+                  ? 'block cursor-pointer break-words pt-0.5 text-base text-slate-400 line-through'
+                  : 'block cursor-pointer break-words pt-0.5 text-base text-slate-900'
+              }
+            >
+              {item.text}
+            </label>
+            {item.due_date && (
+              <p className={`mt-1 flex items-center gap-1 text-sm ${dueClass}`}>
+                <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                {overdue
+                  ? `Overdue: ${formatDueDate(item.due_date)}`
+                  : dueToday
+                    ? 'Due today'
+                    : `Due ${formatDueDate(item.due_date)}`}
+              </p>
+            )}
+          </div>
           <div className="flex shrink-0 gap-1">
             <button
               type="button"
