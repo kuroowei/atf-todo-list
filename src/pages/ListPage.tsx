@@ -215,7 +215,7 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
     <div className="min-h-screen bg-slate-50">
       <PageHeader />
 
-      <main className="mx-auto max-w-3xl px-4 py-8">
+      <main id="main-content" className="mx-auto max-w-3xl px-4 py-8">
         {deleteError && (
           <div
             role="alert"
@@ -240,7 +240,7 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
                   maxLength={LIST_NAME_MAX_LENGTH}
                   disabled={renameBusy}
                   autoFocus
-                  aria-invalid={renameError ? true : undefined}
+                  aria-invalid={renameError ? true : undefined} aria-describedby={renameError ? 'rename-list-error' : undefined}
                   className="block h-11 w-full rounded-lg border border-slate-300 px-3 text-base text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-100"
                 />
                 <div className="flex gap-2">
@@ -268,7 +268,7 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
                 </div>
               </div>
               {renameError && (
-                <p role="alert" className="mt-1 text-sm text-red-600">
+                <p id="rename-list-error" role="alert" className="mt-1 text-sm text-red-600">
                   {renameError}
                 </p>
               )}
@@ -535,7 +535,7 @@ function ListLoader({ listId }: { listId: string }) {
     return (
       <div className="min-h-screen bg-slate-50">
         <PageHeader />
-        <main className="mx-auto max-w-3xl px-4 py-8">
+        <main id="main-content" className="mx-auto max-w-3xl px-4 py-8">
           <div
             role="alert"
             className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"

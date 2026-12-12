@@ -15,7 +15,10 @@ export default function AuthLayout({
   footer,
 }: AuthLayoutProps) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8">
+    <main
+      id="main-content"
+      className="flex min-h-screen items-center justify-center bg-slate-50 px-4 py-8"
+    >
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center justify-center gap-2">
           <CircleCheck className="h-8 w-8 text-indigo-600" aria-hidden="true" />
@@ -30,6 +33,6 @@ export default function AuthLayout({
 
         <p className="mt-6 text-center text-sm text-slate-600">{footer}</p>
       </div>
-    </div>
+    </main>
   )
 }

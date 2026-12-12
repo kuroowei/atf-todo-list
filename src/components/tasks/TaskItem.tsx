@@ -124,7 +124,7 @@ export default function TaskItem({
             maxLength={TASK_TEXT_MAX_LENGTH}
             disabled={busy}
             autoFocus
-            aria-invalid={error ? true : undefined}
+            aria-invalid={error ? true : undefined} aria-describedby={error ? `task-error-${item.id}` : undefined}
             className="block h-11 w-full rounded-lg border border-slate-300 px-3 text-base text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:cursor-not-allowed disabled:bg-slate-100"
           />
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -231,7 +231,7 @@ export default function TaskItem({
       )}
 
       {error && (
-        <p role="alert" className="mt-2 text-sm text-red-600">
+        <p id={`task-error-${item.id}`} role="alert" className="mt-2 text-sm text-red-600">
           {error}
         </p>
       )}
