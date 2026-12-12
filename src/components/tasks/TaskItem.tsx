@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
+import type { CSSProperties, FormEvent, ReactNode } from 'react'
 import { CalendarDays, Check, LoaderCircle, Pencil, Trash2, X } from 'lucide-react'
 import ConfirmDialog from '../common/ConfirmDialog'
 import type { Item } from '../../types'
@@ -11,9 +11,22 @@ interface TaskItemProps {
   onToggle: (itemId: string, isCompleted: boolean) => Promise<void>
   onEdit: (itemId: string, text: string, dueDate: string | null) => Promise<void>
   onDelete: (itemId: string) => Promise<void>
+  liRef?: (node: HTMLLIElement | null) => void
+  liStyle?: CSSProperties
+  dragHandle?: ReactNode
+  dragging?: boolean
 }
 
-export default function TaskItem({ item, onToggle, onEdit, onDelete }: TaskItemProps) {
+export default function TaskItem({
+  item,
+  onToggle,
+  onEdit,
+  onDelete,
+  liRef,
+  liStyle,
+  dragHandle,
+  dragging,
+}: TaskItemProps) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(item.text)
   const [draftDue, setDraftDue] = useState(item.due_date ?? '')
@@ -92,9 +105,11 @@ export default function TaskItem({ item, onToggle, onEdit, onDelete }: TaskItemP
 
   return (
     <li
+      ref={liRef}
+      style={liStyle}
       className={`rounded-xl border p-3 shadow-sm ${
         overdue ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white'
-      }`}
+      } ${dragging ? 'relative z-10 shadow-lg ring-2 ring-indigo-300' : ''}`}
     >
       {editing ? (
         <form onSubmit={handleSave} noValidate className="flex flex-col gap-2">
@@ -161,6 +176,7 @@ export default function TaskItem({ item, onToggle, onEdit, onDelete }: TaskItemP
         </form>
       ) : (
         <div className="flex items-start gap-3">
+          {dragHandle}
           <input
             id={`done-${item.id}`}
             type="checkbox"

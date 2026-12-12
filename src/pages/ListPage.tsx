@@ -2,6 +2,21 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core'
+import type { DragEndEvent } from '@dnd-kit/core'
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import {
   ArrowLeft,
   Check,
   CircleCheck,
@@ -15,6 +30,7 @@ import {
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import LoadingScreen from '../components/common/LoadingScreen'
 import AddTaskForm from '../components/tasks/AddTaskForm'
+import SortableTaskItem from '../components/tasks/SortableTaskItem'
 import TaskItem from '../components/tasks/TaskItem'
 import { useTasks } from '../hooks/useTasks'
 import { deleteList, fetchList, renameList } from '../services/listService'
@@ -73,6 +89,7 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
     toggle,
     remove,
     clearCompleted,
+    reorder,
   } = useTasks(list.id)
 
   const [renaming, setRenaming] = useState(false)
@@ -88,6 +105,12 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
   const [clearOpen, setClearOpen] = useState(false)
   const [clearBusy, setClearBusy] = useState(false)
   const [clearError, setClearError] = useState<string | null>(null)
+  const [reorderError, setReorderError] = useState<string | null>(null)
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  )
 
   const counts: Record<TaskFilter, number> = {
     all: items.length,
@@ -159,6 +182,32 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
     } finally {
       setClearBusy(false)
       setClearOpen(false)
+    }
+  }
+
+  async function handleDragEnd(event: DragEndEvent) {
+    const { active, over } = event
+    if (!over || active.id === over.id) return
+
+    const oldIndex = openItems.findIndex((item) => item.id === active.id)
+    const newIndex = openItems.findIndex((item) => item.id === over.id)
+    if (oldIndex < 0 || newIndex < 0) return
+
+    const newOpen = arrayMove(openItems, oldIndex, newIndex)
+    const orderedIds = [
+      ...newOpen.map((item) => item.id),
+      ...completedItems.map((item) => item.id),
+    ]
+
+    setReorderError(null)
+    try {
+      await reorder(orderedIds)
+    } catch (err) {
+      setReorderError(
+        err instanceof Error
+          ? err.message
+          : 'Could not save the new order. Please try again.',
+      )
     }
   }
 
@@ -292,6 +341,15 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
             </div>
           )}
 
+          {reorderError && (
+            <div
+              role="alert"
+              className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+            >
+              {reorderError}
+            </div>
+          )}
+
           {!loading && !error && items.length > 0 && (
             <div
               role="group"
@@ -372,17 +430,28 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
           )}
 
           {!loading && !error && showOpen && openItems.length > 0 && (
-            <ul className="mt-4 space-y-2">
-              {openItems.map((item) => (
-                <TaskItem
-                  key={item.id}
-                  item={item}
-                  onToggle={toggle}
-                  onEdit={edit}
-                  onDelete={remove}
-                />
-              ))}
-            </ul>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={(event) => void handleDragEnd(event)}
+            >
+              <SortableContext
+                items={openItems.map((item) => item.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <ul className="mt-4 space-y-2">
+                  {openItems.map((item) => (
+                    <SortableTaskItem
+                      key={item.id}
+                      item={item}
+                      onToggle={toggle}
+                      onEdit={edit}
+                      onDelete={remove}
+                    />
+                  ))}
+                </ul>
+              </SortableContext>
+            </DndContext>
           )}
 
           {!loading && !error && showCompleted && completedItems.length > 0 && (

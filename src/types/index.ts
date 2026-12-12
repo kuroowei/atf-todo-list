@@ -12,6 +12,7 @@ export interface Item {
   text: string
   is_completed: boolean
   due_date: string | null
+  position: number
   created_at: string
   updated_at: string
 }

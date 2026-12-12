@@ -4,6 +4,7 @@ import {
   createItem,
   deleteItem,
   fetchItems,
+  reorderItems,
   setItemCompleted,
   updateItem,
 } from '../services/taskService'
@@ -85,6 +86,28 @@ export function useTasks(listId: string) {
     await refresh()
   }, [listId, refresh])
 
+  const reorder = useCallback(
+    async (orderedIds: string[]) => {
+      setItems((current) => {
+        const byId = new Map(current.map((item) => [item.id, item]))
+        const reordered = orderedIds
+          .map((id, index) => {
+            const item = byId.get(id)
+            return item ? { ...item, position: index + 1 } : null
+          })
+          .filter((item): item is Item => item !== null)
+        return reordered
+      })
+      try {
+        await reorderItems(orderedIds)
+      } catch (err) {
+        await refresh()
+        throw err
+      }
+    },
+    [refresh],
+  )
+
   const openItems = useMemo(
     () => items.filter((item) => !item.is_completed),
     [items],
@@ -107,5 +130,6 @@ export function useTasks(listId: string) {
     toggle,
     remove,
     clearCompleted,
+    reorder,
   }
 }
