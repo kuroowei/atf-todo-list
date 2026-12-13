@@ -23,17 +23,22 @@ import {
   Eraser,
   ListTodo,
   LoaderCircle,
+  LogOut,
   Pencil,
   Trash2,
+  Users,
   X,
 } from 'lucide-react'
 import ConfirmDialog from '../components/common/ConfirmDialog'
 import LoadingScreen from '../components/common/LoadingScreen'
+import SharePanel from '../components/lists/SharePanel'
 import AddTaskForm from '../components/tasks/AddTaskForm'
 import SortableTaskItem from '../components/tasks/SortableTaskItem'
 import TaskItem from '../components/tasks/TaskItem'
+import { useAuth } from '../hooks/useAuth'
 import { useTasks } from '../hooks/useTasks'
 import { deleteList, fetchList, renameList } from '../services/listService'
+import { leaveList } from '../services/shareService'
 import type { List } from '../types'
 import { LIST_NAME_MAX_LENGTH, validateListName } from '../utils/validation'
 import NotFoundPage from './NotFoundPage'
@@ -76,6 +81,8 @@ interface ListDetailsProps {
 
 function ListDetails({ list, onListChange }: ListDetailsProps) {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const isOwner = user?.id === list.user_id
   const {
     items,
     openItems,
@@ -100,6 +107,10 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  const [leaveOpen, setLeaveOpen] = useState(false)
+  const [leaveBusy, setLeaveBusy] = useState(false)
+  const [leaveError, setLeaveError] = useState<string | null>(null)
 
   const [filter, setFilter] = useState<TaskFilter>('all')
   const [clearOpen, setClearOpen] = useState(false)
@@ -167,6 +178,22 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
     }
   }
 
+  async function handleLeaveList() {
+    if (leaveBusy || !user) return
+    setLeaveBusy(true)
+    setLeaveError(null)
+    try {
+      await leaveList(list.id, user.id)
+      navigate('/dashboard', { replace: true })
+    } catch (err) {
+      setLeaveError(
+        err instanceof Error ? err.message : 'Could not leave the list. Please try again.',
+      )
+      setLeaveBusy(false)
+      setLeaveOpen(false)
+    }
+  }
+
   async function handleClearCompleted() {
     if (clearBusy) return
     setClearBusy(true)
@@ -216,17 +243,17 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
       <PageHeader />
 
       <main id="main-content" className="mx-auto max-w-3xl px-4 py-8">
-        {deleteError && (
+        {(deleteError || leaveError) && (
           <div
             role="alert"
             className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
           >
-            {deleteError}
+            {deleteError ?? leaveError}
           </div>
         )}
 
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-          {renaming ? (
+          {renaming && isOwner ? (
             <form onSubmit={handleRename} noValidate>
               <label htmlFor="rename-list" className="mb-1 block text-sm font-medium text-slate-700">
                 List name
@@ -279,6 +306,12 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
                 <h1 className="break-words text-2xl font-semibold text-slate-900">
                   {list.name}
                 </h1>
+                {!isOwner && (
+                  <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+                    <Users className="h-3 w-3" aria-hidden="true" />
+                    Shared with you
+                  </p>
+                )}
                 <p className="mt-1 text-sm text-slate-600" aria-live="polite">
                   {loading
                     ? 'Loading tasks...'
@@ -290,26 +323,41 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">
-                <button
-                  type="button"
-                  onClick={startRenaming}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:bg-slate-200"
-                >
-                  <Pencil className="h-4 w-4" aria-hidden="true" />
-                  Rename
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmOpen(true)}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-red-200 bg-white px-3 text-sm font-medium text-red-600 transition hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 active:bg-red-100"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  Delete list
-                </button>
+                {isOwner ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={startRenaming}
+                      className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 active:bg-slate-200"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmOpen(true)}
+                      className="inline-flex h-10 items-center gap-2 rounded-lg border border-red-200 bg-white px-3 text-sm font-medium text-red-600 transition hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 active:bg-red-100"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      Delete list
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setLeaveOpen(true)}
+                    className="inline-flex h-10 items-center gap-2 rounded-lg border border-red-200 bg-white px-3 text-sm font-medium text-red-600 transition hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 active:bg-red-100"
+                  >
+                    <LogOut className="h-4 w-4" aria-hidden="true" />
+                    Leave list
+                  </button>
+                )}
               </div>
             </div>
           )}
         </section>
+
+        {isOwner && <SharePanel listId={list.id} />}
 
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
           <AddTaskForm onAdd={add} />
@@ -483,6 +531,16 @@ function ListDetails({ list, onListChange }: ListDetailsProps) {
         busy={deleteBusy}
         onConfirm={() => void handleDeleteList()}
         onCancel={() => setConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={leaveOpen}
+        title="Leave this list?"
+        message={`You will lose access to "${list.name}". The owner can share it with you again.`}
+        confirmLabel="Leave list"
+        busy={leaveBusy}
+        onConfirm={() => void handleLeaveList()}
+        onCancel={() => setLeaveOpen(false)}
       />
 
       <ConfirmDialog

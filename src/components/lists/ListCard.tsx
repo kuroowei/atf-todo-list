@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
-import { ChevronRight, ListChecks } from 'lucide-react'
+import { ChevronRight, ListChecks, Users } from 'lucide-react'
 import type { ListWithOpenCount } from '../../types'
 
 interface ListCardProps {
   list: ListWithOpenCount
+  shared?: boolean
 }
 
 function describeOpenCount(count: number): string {
@@ -12,7 +13,7 @@ function describeOpenCount(count: number): string {
   return `${count} open tasks`
 }
 
-export default function ListCard({ list }: ListCardProps) {
+export default function ListCard({ list, shared = false }: ListCardProps) {
   return (
     <Link
       to={`/lists/${list.id}`}
@@ -33,6 +34,12 @@ export default function ListCard({ list }: ListCardProps) {
           >
             {describeOpenCount(list.open_count)}
           </p>
+          {shared && (
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
+              <Users className="h-3 w-3" aria-hidden="true" />
+              Shared with you
+            </p>
+          )}
         </div>
       </div>
       <ChevronRight
