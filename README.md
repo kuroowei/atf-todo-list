@@ -89,6 +89,7 @@ Run the SQL files in `supabase/migrations` in the Supabase SQL Editor, in this o
 2. `20261212100000_add_item_due_date.sql`: adds the optional task due date
 3. `20261212120000_add_item_position.sql`: adds the task order used by drag-and-drop
 4. `20261213100000_add_list_sharing.sql`: adds list sharing (`list_shares` table, helper functions and updated policies)
+5. `20261214090000_fix_lists_select_owner.sql`: lets list owners read their own lists, which fixes creating a list after sharing was added
 
 ## Supabase Auth setup
 
